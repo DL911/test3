@@ -112,10 +112,10 @@ function explicitCandidates(raw,text,settings,game){
     if(!ns.length||!ns.every(n=>/^\d{3,9}$/.test(n)&&new Set(n).size===n.length)||!Number.isFinite(first)||!Number.isFinite(second))return pending(raw,'各组号码或双金额不明确，请核对。',game);
     return candidate(raw,ns.flatMap(n=>[entry(game,n.length===3?'direct':'g6_'+n.length,[n],first),entry(game,n.length===3?'g6_3':'g3_'+n.length,[n],second)]),settings);
   }
-  m=body.match(new RegExp('^(\\d{3})\\s+'+stake+'\\s*\\+\\s*'+stake+'\\s*\\+\\s*'+stake+'\\s*$'));
-  if(m){const values=[moneyValue(m[2]),moneyValue(m[3]),moneyValue(m[4])];
-    if(values.some(v=>!Number.isFinite(v))||new Set(m[1]).size!==3)return pending(raw,'三笔组合的号码或金额不明确，请核对。',game);
-    return candidate(raw,['direct','g6_3','g3_3'].map((play,i)=>entry(game,play,[m[1]],values[i])),settings);
+  m=body.match(new RegExp('^'+list+'\\s*'+stake+'\\s*\\+\\s*'+stake+'\\s*\\+\\s*'+stake+'\\s*$'));
+  if(m){const ns=numbers(m[1]),values=[moneyValue(m[2]),moneyValue(m[3]),moneyValue(m[4])];
+    if(!ns.length||!ns.every(n=>/^\d{3}$/.test(n)&&new Set(n).size===3)||values.some(v=>!Number.isFinite(v)))return pending(raw,'三笔组合的号码或金额不明确，请核对。',game);
+    return candidate(raw,ns.flatMap(n=>['direct','g6_3','g3_3'].map((play,i)=>entry(game,play,[n],values[i]))),settings);
   }
   m=body.match(new RegExp('^'+list+'\\s*(?:直选|直)\\s*(?:组选六|组六|组选|组|租)\\s*(?:各\\s*)?(?:打\\s*)?'+stake+'\\s*$'));
   if(m){const ns=numbers(m[1]);if(!ns.length||!ns.every(n=>/^\d{3}$/.test(n))||!Number.isFinite(moneyValue(m[2])))return pending(raw,'直组各买的号码或金额不明确，请核对。',game);

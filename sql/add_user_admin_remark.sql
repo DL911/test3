@@ -1,0 +1,1 @@
+ALTER TABLE `fa_user` ADD COLUMN `admin_remark` VARCHAR(500) NOT NULL DEFAULT '' COMMENT '后台会员备注';

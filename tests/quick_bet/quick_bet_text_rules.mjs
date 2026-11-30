@@ -49,6 +49,8 @@ const cases=[
   ['03-05-08各八十放五十',['two:03:80:','twog3:03:50:','two:05:80:','twog3:05:50:','two:08:80:','twog3:08:50:']],
   ['1234-12345-123456各10+5',['g6_4:1234:10:','g3_4:1234:5:','g6_5:12345:10:','g3_5:12345:5:','g6_6:123456:10:','g3_6:123456:5:']],
   ['123 10+10+10',['direct:123:10:','g6_3:123:10:','g3_3:123:10:']],
+  ['123 456 100+100+100',['direct:123:100:','g6_3:123:100:','g3_3:123:100:','direct:456:100:','g6_3:456:100:','g3_3:456:100:']],
+  ['123 456 10+20+30',['direct:123:10:','g6_3:123:20:','g3_3:123:30:','direct:456:10:','g6_3:456:20:','g3_3:456:30:']],
   ['百位4十位7各100元',['onepos:4:100:0','onepos:7:100:1']],
   ['百3=10',['onepos:3:10:0']],
   ['个8 10员',['onepos:8:10:2']],
@@ -71,8 +73,8 @@ const servicePath=path.resolve(import.meta.dirname,'../../application/common/ser
 const validateCode=`require '${servicePath}'; foreach(json_decode(stream_get_contents(STDIN),true) as $item) \\app\\common\\service\\QuickBetService::validateItem($item); echo 'server validation OK';`;
 const php=spawnSync('php',['-r',validateCode],{input:JSON.stringify(serverItems),encoding:'utf8'});
 if(php.status!==0||!php.stdout.includes('server validation OK'))throw Error(php.stderr||php.stdout);
-for(const raw of ['007组10','12310','一百二','和15 10元','026 039直3注各2','11 100+100','11打100+100','12100+100','12 100+100+100','百1百2 100','112组六100组三100']){
+for(const raw of ['007组10','12310','一百二','和15 10元','026 039直3注各2','11 100+100','11打100+100','12100+100','12 100+100+100','123 112 10+10+10','百1百2 100','112组六100组三100']){
   const rows=S.recognizeOffline(raw,{game:'3D',settings,memories:[]});
   if(rows.every(e=>e.status==='confirmed'))throw Error('ambiguous or retired play accepted: '+raw);
 }
-console.log('quick bet text rules passed: '+cases.length*2+' positive and 11 guarded cases');
+console.log('quick bet text rules passed: '+cases.length*2+' positive and 12 guarded cases');
