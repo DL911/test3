@@ -360,7 +360,7 @@
                             var imgUrl = bubbleContent.replace(/^\[img\]/, '').replace(/\[\/img\]$/, '');
                             bubbleContent = '<img src="'+imgUrl+'" onclick="window.open(this.src)">';
                         }
-                        html += '<div class="msg-row '+cls+'">' 
+                        html += '<div class="msg-row '+cls+'">'
                             + '<div class="msg-avatar"><i class="fa '+icon+'"></i></div>'
                             + '<div class="msg-content-wrap">'
                             + '<div class="msg-time">'+formatTime(msg.createtime)+'</div>'

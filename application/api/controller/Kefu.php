@@ -25,6 +25,7 @@ class Kefu extends Api
         $list = Db::name('lottery_kefu_message')
             ->where('user_id', $user_id)
             ->where('channel', $channel)
+            ->where('createtime', '>=', time() - 48 * 3600)
             ->order('id', 'desc')
             ->page($page, $limit)
             ->select();
@@ -96,6 +97,7 @@ class Kefu extends Api
 
         $list = Db::name('lottery_kefu_message')
             ->where($where)
+            ->where('createtime', '>=', time() - 48 * 3600)
             ->order('id', 'asc')
             ->select();
 
@@ -127,6 +129,7 @@ class Kefu extends Api
             ->where('user_id', $user_id)
             ->where('sender_type', 'admin')
             ->where('is_read', 0)
+            ->where('createtime', '>=', time() - 48 * 3600)
             ->field('channel, COUNT(*) AS unread')
             ->group('channel')
             ->select();

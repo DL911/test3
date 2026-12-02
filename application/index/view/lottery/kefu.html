@@ -319,6 +319,7 @@
         
         const msgDiv = document.createElement('div');
         msgDiv.className = `chat-message ${isMe ? 'me' : 'other'}`;
+        msgDiv.dataset.createtime = timestamp;
         
         const avatarIcon = isMe ? '<i class="fa-solid fa-user"></i>' : '<i class="fa-solid fa-headset"></i>';
         const avatarName = isMe ? '我' : '好运北彩';
@@ -452,6 +453,12 @@
         if (pollInterval) clearInterval(pollInterval);
         pollInterval = setInterval(pollMessages, 3000); // 3秒轮询一次新消息
     }
+    setInterval(function() {
+        var cutoff = Math.floor(Date.now() / 1000) - 48 * 3600;
+        chatContainer.querySelectorAll('.chat-message[data-createtime]').forEach(function(node) {
+            if (Number(node.dataset.createtime) < cutoff) node.remove();
+        });
+    }, 60000);
 
     // 解析消息内容（图片标签转 HTML）
     function parseContent(content) {

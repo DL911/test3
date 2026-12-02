@@ -107,7 +107,7 @@ function explicitCandidates(raw,text,settings,game){
     if(!validNumbers(ns)||!ns.every(n=>new Set(n).size===n.length)||!Number.isFinite(first)||!Number.isFinite(second))return pending(raw,'各组号码或双金额不明确，请核对。',game);
     return candidate(raw,ns.flatMap(n=>[entry(game,n.length===2?'two':'g6_'+n.length,[n],first),entry(game,n.length===2?'twog3':'g3_'+n.length,[n],second)]),settings);
   }
-  m=body.match(new RegExp('^'+list+'\\s*各\\s*'+stake+'\\s*\\+\\s*'+stake+'\\s*$'));
+  m=body.match(new RegExp('^'+list+'\\s*(?:各\\s*)?'+stake+'\\s*\\+\\s*'+stake+'\\s*$'));
   if(m){const ns=numbers(m[1]),first=moneyValue(m[2]),second=moneyValue(m[3]);
     if(!ns.length||!ns.every(n=>/^\d{3,9}$/.test(n)&&new Set(n).size===n.length)||!Number.isFinite(first)||!Number.isFinite(second))return pending(raw,'各组号码或双金额不明确，请核对。',game);
     return candidate(raw,ns.flatMap(n=>[entry(game,n.length===3?'direct':'g6_'+n.length,[n],first),entry(game,n.length===3?'g6_3':'g3_'+n.length,[n],second)]),settings);
