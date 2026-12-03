@@ -9,6 +9,7 @@ button{cursor:pointer;background:#1677ff;color:#fff;border:0}.secondary{backgrou
 .input-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.example-link{display:inline-block;padding:10px;border-radius:8px;text-decoration:none}
 .line{padding:12px 0;border-bottom:1px solid #edf0ee;overflow-wrap:anywhere}.line:last-child{border:0}.pending{background:#fff8f5;padding:12px;border-radius:8px;margin:10px 0}
 .entry-line{display:flex;align-items:center;justify-content:space-between;gap:12px}.entry-text{min-width:0}.entry-remove{flex:none;background:#fff1ef;color:#b63e35;border:1px solid #f0c9c3;padding:6px 12px}.entry-remove:hover{background:#ffe1dc}
+.review-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.review-head h2{margin:0}.review-head .entry-remove{font-size:14px}
 pre{white-space:pre-wrap;word-break:break-word}#submit{width:100%;font-size:17px;padding:15px}button:disabled{background:#9cb2bd;cursor:not-allowed}
 dialog{box-sizing:border-box;width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #d8e5df;border-radius:14px;padding:24px;color:#18342f}
 dialog::backdrop{background:rgba(0,0,0,.45)}.row input,.row select{max-width:180px}
@@ -30,7 +31,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}.row input,.row select{max-width:180
 <div class="head"><div><a href="/index.php/index/lottery/bet?type={$lottery_type}">← 返回投注页</a><h1>快译模式 <small id="gameName"></small></h1></div><button class="secondary" id="showOdds">查看玩法赔率</button></div>
 <div class="grid"><section class="card"><h2>输入投注内容</h2><p class="muted">使用参考模块的离线规则识别。例：518 581 185 一百直10组。识别结果仍需逐笔核对。</p><textarea id="raw" maxlength="10000" placeholder="输入或粘贴本次投注内容"></textarea><p class="input-actions"><button id="recognize" disabled>快译并核对</button> <button class="secondary" id="manual" disabled>手动补充一笔</button> <a class="secondary example-link" href="/index.php/index/lottery/quickDemo?type={$lottery_type}&amp;v=20261129-2">输入示例</a></p><p id="message" class="danger"></p></section>
 <aside class="card"><h2>本次投注</h2><p>彩种：<b id="gameLabel"></b></p><p>当前期号：<b id="period">读取中</b></p><p>余额：¥<b id="balance">--</b></p><p>候选：<b id="count">0</b> 笔　合计：<b id="total">¥0.00</b></p><p class="muted">快译只生成候选；确认投注成功后才会真实扣款。后台停用的玩法不能投注。</p></aside></div>
-<section class="card"><h2>逐笔核对</h2><div id="pending"></div><div id="entries" class="muted">尚无候选注单。</div></section>
+<section class="card"><div class="review-head"><h2>逐笔核对</h2><button type="button" id="clearEntries" class="entry-remove" hidden>一键清空</button></div><div id="pending"></div><div id="entries" class="muted">尚无候选注单。</div></section>
 <section class="card"><button id="submit" disabled>确认投注</button><p class="muted">提交时服务端重新核对彩种、期号、玩法、赔率及余额；任一项无效，整批不扣款。</p><p id="result" role="status" aria-live="polite"></p></section></div>
 <dialog id="manualDialog"><h2>手动添加一笔</h2><p class="muted">直接选择玩法、号码、位置和金额，加入后逐笔核对；若从待补充段落进入，则替换该段。未开放玩法不可添加。</p><div class="row"><select id="manualPlay"></select><input id="manualNumber" placeholder="号码；全包/条件玩法留空"><select id="manualPos"><option value="">不指定位置</option><option value="0">百位</option><option value="1">十位</option><option value="2">个位</option><option value="01">百十</option><option value="02">百个</option><option value="12">十个</option></select><input id="manualAmount" type="number" min="0.01" step="0.01" placeholder="每笔金额"></div><p id="manualError" class="danger"></p><p><button id="manualAdd">加入核对</button> <button class="secondary" id="manualClose">关闭</button></p></dialog>
 <dialog id="oddsDialog" aria-labelledby="oddsTitle"><div class="odds-head"><h2 id="oddsTitle">快译玩法赔率</h2><p class="muted">所有彩种共用；赔率表示每投注 1 元中奖返还金额。停用玩法不可投注。</p><input id="oddsSearch" type="search" placeholder="搜索玩法或说明" aria-label="搜索玩法或说明"><p id="oddsSummary" class="muted"></p></div><div id="oddsList"></div><div class="odds-foot"><button id="oddsClose">关闭</button></div></dialog>
@@ -106,6 +107,7 @@ function normalizeRows(input){
 }
 function render(){
   var mapped=normalizeRows(rows);items=mapped.items;pending=mapped.pending;itemOrigins=mapped.origins;
+  el('clearEntries').hidden=!rows.length;el('clearEntries').disabled=submitting;
   var total=items.reduce(function(v,x){return v+Number(x.amount)},0);
   el('count').textContent=items.length;el('total').textContent='¥'+total.toFixed(2);
   el('pending').innerHTML=pending.map(function(e,i){var canExplain=e.status==='pending';return '<div class="pending"><b>待补充／不可投注</b><pre>'+esc(e.raw||'')+'</pre><p>'+esc(e.reason||'内容不明确')+'</p>'+(canExplain?'<textarea data-answer="'+i+'" rows="2" placeholder="写出这段原文明确的号码、玩法和金额"></textarea><button data-clarify="'+i+'">按说明重新快译</button> <button class="secondary" data-manual="'+i+'">手动补充一笔</button>':'')+'</div>'}).join('');
@@ -120,13 +122,14 @@ function recognize(){
   var raw=el('raw').value.trim();if(!raw)return msg('请先输入投注内容');
   if(hostGame==='3D'&&/(体彩|排列三|排三|(?:^|[\s，,：:])[体排](?=\s|直选|直|组选|组|组三|组六|一码|两码|和值|\d))/m.test(raw))return msg('原文包含排列三标记，请到排列三快译页投注');
   if(hostGame==='P3'&&/(福彩3D|福彩|3[Dd]|(?:^|[\s，,：:])福(?=\s|直选|直|组选|组|组三|组六|一码|两码|和值|\d))/m.test(raw))return msg('原文包含福彩3D标记，请到福彩3D快译页投注');
-  try{rows=S.recognizeOffline(raw,{game:hostGame,settings:config.settings,memories:memories});batchId='';render();msg(pending.length?'仍有待补充或未开放玩法，不能提交投注':'请逐笔核对号码、金额和赔率，再确认投注')}catch(e){msg(e.message)}
+  try{rows=S.recognizeOffline(raw,{game:hostGame,settings:config.settings,memories:memories});batchId='';render();msg(pending.length?'仍有待补充或未开放玩法，不能提交投注。请检查号码、金额和空格，再对照输入示例调整。':items.length?'请逐笔核对号码、金额和赔率，再确认投注':'未识别出可投注内容，请注意号码与金额之间的空格，并对照输入示例调整。')}catch(e){msg(e.message+'；请注意号码与金额之间的空格，并对照输入示例调整。')}
 }
 function loadDraw(){return LotteryAuth.request('/index.php/api/lottery/getLatestDraw?type='+game,{method:'GET'}).then(function(r){if(r.code!==1)throw Error(r.msg||'期号读取失败');var d=r.data||{};period=d.is_open&&d.next?d.next.period:'';el('period').textContent=d.next?d.next.period+(d.is_open?'':'（已封盘）'):'暂无可投注期号';render();return d}).catch(function(e){period='';el('period').textContent='期号读取失败';render();throw e})}
 function loadBalance(){LotteryAuth.request('/index.php/api/user/index',{method:'GET'}).then(function(r){if(r.code!==1)return;el('balance').textContent=Number(r.data.money||0).toFixed(2);if(r.data.id){memoryKey='lottery-quick-memory-'+r.data.id+'-'+game;try{memories=S.validateMemories(JSON.parse(localStorage.getItem(memoryKey)||'[]'))}catch(e){memories=[]}}})}
 if(!S||!LotteryAuth.isLoggedIn()){location.href='/index.php/index/lottery/login';return}
 el('gameName').textContent=name;el('gameLabel').textContent=name;
 el('recognize').onclick=recognize;
+el('clearEntries').onclick=function(){if(submitting||!rows.length)return;rows=[];batchId='';result('',false);render();msg('已清空本次候选注单')};
 el('raw').addEventListener('input',function(){rows=[];batchId='';render()});
 el('showOdds').onclick=function(){loadSettings().then(function(){el('oddsDialog').showModal()}).catch(function(e){msg('无法读取最新玩法赔率：'+e.message)})};
 el('oddsSearch').oninput=renderOdds;el('oddsClose').onclick=function(){el('oddsDialog').close()};
