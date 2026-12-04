@@ -136,7 +136,7 @@ function btLoadList(page) {
                         '<td><span class="label '+sc+'">'+(r.status_text||'')+'</span></td>'+
                         '<td><small>'+(r.create_date||'-')+'</small></td>'+
                         '<td><button class="btn btn-xs btn-info" onclick="btDetail('+r.id+')"><i class="fa fa-eye"></i></button> '+
-                        (r.status != 3 ? '<button class="btn btn-xs btn-danger" onclick="btCancel('+r.id+')"><i class="fa fa-ban"></i> 撤销</button>' : '<span class="text-muted">已撤销</span>') +
+                        (r.status == 0 ? '<button class="btn btn-xs btn-danger" onclick="btCancel('+r.id+')"><i class="fa fa-ban"></i> 撤销</button>' : (r.status == 3 ? '<span class="text-muted">已撤销</span>' : '')) +
                         '</td>'+
                         '</tr>';
                 }

@@ -13,6 +13,34 @@ class Betrecord extends Backend
     protected $model = null;
     protected $noNeedRight = ['*'];
 
+    private function formatSanziDingwei(array $bets)
+    {
+        $positions = ['0' => [], '1' => [], '2' => []];
+        foreach ($bets as $bet) {
+            if (!is_array($bet)) continue;
+            $position = isset($bet['pos']) ? (string)$bet['pos'] : '';
+            $number = isset($bet['key']) ? (string)$bet['key'] : '';
+            if (preg_match('/^p([012])_(\d)$/', $number, $match)) {
+                $position = $match[1];
+                $number = $match[2];
+            }
+            if (isset($positions[$position]) && preg_match('/^\d$/', $number)) {
+                $positions[$position][] = $number;
+            }
+        }
+        $labels = ['0' => '百位', '1' => '十位', '2' => '个位'];
+        $parts = [];
+        foreach ($positions as $position => $numbers) {
+            if ($numbers) $parts[] = $labels[$position] . '：' . implode('、', $numbers);
+        }
+        if ($parts) return implode('；', $parts);
+        $numbers = [];
+        foreach ($bets as $bet) {
+            $numbers[] = is_array($bet) ? ($bet['key'] ?? '') : $bet;
+        }
+        return $numbers ? implode(' ', $numbers) : '-';
+    }
+
     public function _initialize()
     {
         parent::_initialize();
@@ -161,6 +189,7 @@ class Betrecord extends Backend
 
                 // 解析投注内容
                 $betDisplay = '-';
+                $bets = null;
                 if (!empty($item['bet_content'])) {
                     $bets = json_decode($item['bet_content'], true);
                     if (is_array($bets)) {
@@ -254,7 +283,9 @@ class Betrecord extends Backend
                 }
                 $item['bet_display'] = $item['play_type'] === 'quick'
                     ? \app\common\service\QuickBetService::displayContent($item['bet_content'])
-                    : $betDisplay;
+                    : ($item['play_type'] === 'sanzi_dingwei' && is_array($bets ?? null)
+                        ? $this->formatSanziDingwei($bets)
+                        : $betDisplay);
             }
 
             $this->success('', '', [
@@ -347,7 +378,9 @@ class Betrecord extends Backend
         }
         $bet['bet_display'] = $bet['play_type'] === 'quick'
             ? \app\common\service\QuickBetService::displayContent($bet['bet_content'])
-            : $betDisplay;
+            : ($bet['play_type'] === 'sanzi_dingwei' && is_array($bet['bet_content_arr'])
+                ? $this->formatSanziDingwei($bet['bet_content_arr'])
+                : $betDisplay);
         if ($bet['play_type'] === 'quick') {
             $bet['play_name'] = '快译模式';
             $catalog = \app\common\service\QuickBetService::catalog();
@@ -373,25 +406,25 @@ class Betrecord extends Backend
         $bet = Db::name('lottery_bet')->where('id', $id)->find();
         if (!$bet) return json(['code' => 0, 'msg' => '记录不存在']);
         if ($bet['status'] == 3) return json(['code' => 0, 'msg' => '该订单已撤销']);
+        if ($bet['status'] != 0) return json(['code' => 0, 'msg' => '已开奖的投注不能撤销']);
 
         Db::startTrans();
         try {
             $bet = Db::name('lottery_bet')->where('id', $id)->lock(true)->find();
-            if (!$bet || $bet['status'] == 3) throw new \RuntimeException('订单状态已变化，请刷新后重试');
-            Db::name('lottery_bet')->where('id', $id)->update([
+            if (!$bet || $bet['status'] != 0) throw new \RuntimeException('订单状态已变化，仅待开奖投注可撤销');
+            $draw = Db::name('lottery_draw')
+                ->where('lottery_type', $bet['lottery_type'])
+                ->where('period', $bet['period'])
+                ->find();
+            if ($draw && !empty($draw['numbers'])) throw new \RuntimeException('该期已开奖，不能撤销投注');
+            $updated = Db::name('lottery_bet')->where('id', $id)->where('status', 0)->update([
                 'status' => 3,
                 'updatetime' => time(),
             ]);
+            if ($updated != 1) throw new \RuntimeException('订单状态已变化，请刷新后重试');
 
-            // 待开奖(0) 或 未中奖(2)：退还投注金额
-            if ($bet['status'] == 0 || $bet['status'] == 2) {
-                Db::name('user')->where('id', $bet['user_id'])->setInc('money', $bet['total_amount']);
-            }
-            // 已中奖(1)：扣回中奖金额 + 退还投注金额
-            if ($bet['status'] == 1 && $bet['win_amount'] > 0) {
-                Db::name('user')->where('id', $bet['user_id'])->setDec('money', $bet['win_amount']);
-                Db::name('user')->where('id', $bet['user_id'])->setInc('money', $bet['total_amount']);
-            }
+            // 仅待开奖订单退还投注金额
+            Db::name('user')->where('id', $bet['user_id'])->setInc('money', $bet['total_amount']);
 
             // 撤销关联返水记录：已领取的冲正，所有记录保留用于审计。
             $ximaRecords = Db::name('xima_record')->where('bet_order_no', $bet['order_no'])->lock(true)->select();
